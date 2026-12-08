@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Lector para WaterCAD</title>
+<style>
+  :root {
+    --primary: #0B57D0;
+    --on-primary: #FFFFFF;
+    --primary-container: #D3E3FD;
+    --on-primary-container: #041E49;
+    --secondary-container: #C2E7FF;
+    --on-secondary-container: #001D35;
+    --surface: #F6F8FC;
+    --surface-container: #FFFFFF;
+    --surface-container-high: #EDF2FA;
+    --on-surface: #1F1F1F;
+    --on-surface-variant: #444746;
+    --outline: #747775;
+    --outline-variant: #C4C7C5;
+    --grid-line: rgba(11, 87, 208, 0.06);
+    --shadow: 0 2px 10px rgba(0,0,0,0.08);
+    --shadow-lg: 0 8px 28px rgba(0,0,0,0.16);
+    --success-bg: #E6F4EA;
+    --success-fg: #137333;
+    --warn-bg: #FEF7E0;
+    --warn-fg: #B06000;
+    --err-bg: #FCE8E6;
+    --err-fg: #C5221F;
+  }
+
+  body.dark {
+    --primary: #A8C7FA;
+    --on-primary: #062E6F;
+    --primary-container: #0842A0;
+    --on-primary-container: #D3E3FD;
+    --secondary-container: #004A77;
+    --on-secondary-container: #C2E7FF;
+    --surface: #111318;
+    --surface-container: #1B1E24;
+    --surface-container-high: #252932;
+    --on-surface: #E3E2E6;
+    --on-surface-variant: #C4C6D0;
+    --outline: #8E9099;
+    --outline-variant: #44474E;
+    --grid-line: rgba(168, 199, 250, 0.06);
+    --shadow: 0 2px 12px rgba(0,0,0,0.35);
+    --shadow-lg: 0 8px 30px rgba(0,0,0,0.55);
+    --success-bg: #133622;
+    --success-fg: #81C995;
+    --warn-bg: #3D2E05;
+    --warn-fg: #FDD663;
+    --err-bg: #411514;
+    --err-fg: #F28B82;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--on-surface);
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+  }
+
+  /* Flutter Top AppBar */
+  .appbar {
+    height: 60px;
+    background: var(--surface-container);
+    border-bottom: 1px solid var(--outline-variant);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    gap: 6px;
+    z-index: 20;
+    flex-shrink: 0;
+  }
+
+  .appbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .app-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--on-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(11,87,208,0.28);
+  }
+
+  .app-titles {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .app-subtitle {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .appbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .select-pill {
+    height: 34px;
+    border-radius: 17px;
+    border: 1px solid var(--outline-variant);
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 500;
+    max-width: 106px;
+    outline: none;
+  }
+
+  .btn-filled {
+    height: 34px;
+    border-radius: 17px;
+    border: none;
+    background: var(--primary);
+    color: var(--on-primary);
+    padding: 0 11px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+  }
+
+  .btn-filled:active { opacity: 0.88; transform: scale(0.98); }
+
+  .btn-tonal {
+    height: 34px;
+    min-width: 34px;
+    border-radius: 17px;
+    border: none;
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    padding: 0 9px;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .btn-tonal:active { opacity: 0.85; }
+
+  .count-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 10px;
+    font-weight: 700;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+  }
+
+  .count-dot.visible { display: flex; }
+
+  /* Main View Container */
+  .view-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .view-pane {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .view-pane.active {
+    display: flex;
+  }
+
+  /* Canvas Map View */
+  #mapCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  #mapCanvas:active { cursor: grabbing; }
+
+  .status-chip {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    border-radius: 16px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    box-shadow: var(--shadow);
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #188038;
+  }
+
+  .status-dot.warn { background: #F29900; }
+
+  .legend-card {
+    position: absolute;
+    left: 12px;
+    bottom: 14px;
+    background: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    border-radius: 16px;
+    padding: 10px 12px;
+    box-shadow: var(--shadow);
+    z-index: 10;
+    width: 175px;
+    font-size: 11px;
+    pointer-events: none;
+  }
+
+  .legend-title {
+    font-weight: 600;
+    color: var(--on-surface);
+    margin-bottom: 4px;
+  }
+
+  .legend-bar {
+    height: 7px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #1A73E8 0%, #12B5CB 35%, #1E8E3E 65%, #F9AB00 85%, #D93025 100%);
+    margin-bottom: 3px;
+  }
+
+  .legend-range {
+    display: flex;
+    justify-content: space-between;
+    color: var(--on-surface-variant);
+    font-size: 10px;
+    margin-bottom: 8px;
+  }
+
+  .legend-range:last-child { margin-bottom: 0; }
+
+  .map-fabs {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    z-index: 10;
+  }
+
+  .fab-mini {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    border: 1px solid var(--outline-variant);
+    background: var(--surface-container);
+    color: var(--on-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+
+  .fab-extended {
+    height: 48px;
+    border-radius: 16px;
+    border: none;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    padding: 0 16px;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+
+  /* Tables View (FlexTables) */
+  .tables-header {
+    background: var(--surface-container);
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--outline-variant);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .segmented-row {
+    display: flex;
+    background: var(--surface-container-high);
+    border-radius: 20px;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .seg-btn {
+    flex: 1;
+    height: 32px;
+    border: none;
+    border-radius: 17px;
+    background: transparent;
+    color: var(--on-surface-variant);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .seg-btn.active {
+    background: var(--surface-container);
+    color: var(--primary);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+  }
+
+  .search-export-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .search-input {
+    flex: 1;
+    height: 36px;
+    border-radius: 18px;
+    border: 1px solid var(--outline-variant);
+    background: var(--surface);
+    color: var(--on-surface);
+    padding: 0 14px;
+    font-size: 13px;
+    outline: none;
+  }
+
+  .table-scroll {
+    flex: 1;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  thead {
+    position: sticky;
+    top: 0;
+    background: var(--surface-container-high);
+    z-index: 5;
+  }
+
+  th {
+    text-align: left;
+    padding: 10px 12px;
+    font-weight: 600;
+    color: var(--on-surface-variant);
+    border-bottom: 1px solid var(--outline-variant);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  tbody tr:active {
+    background: var(--primary-container);
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .badge-ok { background: var(--success-bg); color: var(--success-fg); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .badge-err { background: var(--err-bg); color: var(--err-fg); }
+  .badge-info { background: var(--primary-container); color: var(--on-primary-container); }
+
+  /* Summary View */
+  .summary-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    margin-bottom: 4px;
+  }
+
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .alert-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+
+  .alert-item:last-child { margin-bottom: 0; }
+
+  /* Bottom Navigation Bar (Material 3) */
+  .navbar {
+    height: 64px;
+    background: var(--surface-container);
+    border-top: 1px solid var(--outline-variant);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    flex-shrink: 0;
+    z-index: 20;
+  }
+
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: none;
+    border: none;
+    color: var(--on-surface-variant);
+    cursor: pointer;
+    padding: 4px 0;
+  }
+
+  .nav-pill {
+    width: 56px;
+    height: 30px;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+
+  .nav-item.active .nav-pill {
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
+
+  .nav-item.active .nav-label {
+    color: var(--on-surface);
+    font-weight: 700;
+  }
+
+  .nav-label {
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* Bottom Sheets */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 40;
+    display: none;
+    align-items: flex-end;
+  }
+
+  .sheet-backdrop.open { display: flex; }
+
+  .bottom-sheet {
+    width: 100%;
+    max-height: 84vh;
+    background: var(--surface-container);
+    border-radius: 24px 24px 0 0;
+    padding: 10px 18px 22px;
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    animation: slideUp 0.2s ease-out;
+  }
+
+  @keyframes slideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--outline-variant);
+    margin: 0 auto 12px;
+  }
+
+  .sheet-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .sheet-title {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--outline-variant);
+    font-size: 14px;
+  }
+
+  .prop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .prop-box {
+    background: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: 12px;
+    padding: 8px 10px;
+  }
+
+  .prop-k {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+  }
+
+  .prop-v {
+    font-size: 14px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .edit-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .edit-input {
+    flex: 1;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--outline);
+    background: var(--surface);
+    color: var(--on-surface);
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  /* File Manager List Items (History + Device Scan) */
+  .file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .file-item {
+    background: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .file-item-main {
+    min-width: 0;
+    flex: 1;
+    cursor: pointer;
+  }
+
+  .file-item-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--on-surface);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-item-meta {
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    margin-top: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .icon-btn-del {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--err-bg);
+    color: var(--err-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .banner-box {
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 12px;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 24px 12px;
+    color: var(--on-surface-variant);
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Top AppBar -->
+  <header class="appbar">
+    <div class="appbar-brand">
+      <div class="app-logo" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+        </svg>
+      </div>
+      <div class="app-titles">
+        <div class="app-title">Lector para WaterCAD</div>
+        <div class="app-subtitle" id="fileNameLabel">Red Urbana Ejemplo</div>
+      </div>
+    </div>
+    <div class="appbar-actions">
+      <select class="select-pill" id="sampleSelect" title="Seleccionar red">
+        <option value="urban">Red Urbana</option>
+        <option value="building">Edificación</option>
+        <option value="custom" disabled>Archivo .INP</option>
+      </select>
+      <button class="btn-tonal" id="btnFilesHub" title="Historial y Buscar .INP en celular">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/>
+        </svg>
+        <span class="count-dot" id="historyBadge">0</span>
+      </button>
+      <button class="btn-filled" id="btnOpenInp" title="Explorar archivos">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        Abrir
+      </button>
+      <button class="btn-tonal" id="btnUnits" title="Cambiar unidades">SI</button>
+      <button class="btn-tonal" id="btnTheme" title="Tema claro/oscuro">◐</button>
+      <input type="file" id="hiddenFileInput" accept=".inp,.INP,text/plain,*/*" style="display:none" />
+    </div>
+  </header>
+
+  <!-- View Container -->
+  <main class="view-container">
+    <!-- 1. Plano Hidráulico -->
+    <section class="view-pane active" id="view-map">
+      <canvas id="mapCanvas"></canvas>
+
+      <div class="status-chip">
+        <span class="status-dot" id="convDot"></span>
+        <span id="convText">Convergido</span>
+      </div>
+
+      <div class="legend-card">
+        <div class="legend-title" id="nodeLegendTitle">Nodos: Presión (m.c.a.)</div>
+        <div class="legend-bar"></div>
+        <div class="legend-range">
+          <span id="nodeMinLbl">0.0</span>
+          <span id="nodeMaxLbl">0.0</span>
+        </div>
+        <div class="legend-title" id="pipeLegendTitle">Tuberías: Velocidad (m/s)</div>
+        <div class="legend-bar"></div>
+        <div class="legend-range">
+          <span id="pipeMinLbl">0.0</span>
+          <span id="pipeMaxLbl">0.0</span>
+        </div>
+      </div>
+
+      <div class="map-fabs">
+        <button class="fab-mini" id="btnRecalc" title="Recalcular hidráulica">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+        <button class="fab-mini" id="btnFit" title="Centrar red">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+        <button class="fab-extended" id="btnLayers">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
+          </svg>
+          Capas
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. Tablas FlexTables -->
+    <section class="view-pane" id="view-tables">
+      <div class="tables-header">
+        <div class="segmented-row">
+          <button class="seg-btn active" data-tab="nodes">Nodos</button>
+          <button class="seg-btn" data-tab="pipes">Tuberías</button>
+          <button class="seg-btn" data-tab="equip">Equipos</button>
+        </div>
+        <div class="search-export-row">
+          <input type="search" class="search-input" id="tableSearch" placeholder="Buscar por ID, presión, diámetro..." />
+          <button class="btn-filled" id="btnExportCsv">CSV</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table id="flexTable">
+          <thead id="flexHead"></thead>
+          <tbody id="flexBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Resumen y Alertas -->
+    <section class="view-pane" id="view-summary">
+      <div class="summary-scroll" id="summaryContent"></div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="navbar">
+    <button class="nav-item active" data-view="map">
+      <div class="nav-pill">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+        </svg>
+      </div>
+      <span class="nav-label">Plano</span>
+    </button>
+    <button class="nav-item" data-view="tables">
+      <div class="nav-pill">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>
+          <line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>
+        </svg>
+      </div>
+      <span class="nav-label">FlexTables</span>
+    </button>
+    <button class="nav-item" data-view="summary">
+      <div class="nav-pill">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+      </div>
+      <span class="nav-label">Resumen</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Files Hub Bottom Sheet (Historial + Buscador en Celular) -->
+<div class="sheet-backdrop" id="filesHubBackdrop">
+  <div class="bottom-sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Archivos .INP en el Celular</span>
+      <button class="btn-tonal" id="closeFilesHub">Cerrar</button>
+    </div>
+
+    <div class="segmented-row" style="margin-bottom:10px">
+      <button class="seg-btn active" data-filetab="history">Historial Abiertos</button>
+      <button class="seg-btn" data-filetab="scanner">Buscar en Celular</button>
+    </div>
+
+    <!-- Tab 1: History -->
+    <div id="tab-history">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span style="font-size:12px;color:var(--on-surface-variant)">Guardados offline automáticamente al abrir</span>
+        <button class="btn-tonal" id="btnClearHistory" style="font-size:11px;height:28px">Limpiar</button>
+      </div>
+      <div class="file-list" id="historyListContainer"></div>
+    </div>
+
+    <!-- Tab 2: Device Scanner -->
+    <div id="tab-scanner" style="display:none">
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="search" class="search-input" id="scannerFilterInput" placeholder="Filtrar archivos .inp encontrados..." />
+        <button class="btn-filled" id="btnRescanDevice">Escanear</button>
+      </div>
+      <div id="scannerPermissionBanner"></div>
+      <div class="file-list" id="scannerListContainer"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Layers Bottom Sheet -->
+<div class="sheet-backdrop" id="layersBackdrop">
+  <div class="bottom-sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Capas y Simbología</span>
+      <button class="btn-tonal" id="closeLayers">Cerrar</button>
+    </div>
+    <div class="switch-row">
+      <span>Etiqueta / ID de Nodos</span>
+      <input type="checkbox" id="lyrNodeId" checked />
+    </div>
+    <div class="switch-row">
+      <span>Presión en Nodos</span>
+      <input type="checkbox" id="lyrNodePress" checked />
+    </div>
+    <div class="switch-row">
+      <span>Cota (Elevación) en Nodos</span>
+      <input type="checkbox" id="lyrNodeElev" />
+    </div>
+    <div class="switch-row">
+      <span>Caudal en Tuberías</span>
+      <input type="checkbox" id="lyrPipeFlow" checked />
+    </div>
+    <div class="switch-row">
+      <span>Diámetro en Tuberías</span>
+      <input type="checkbox" id="lyrPipeDiam" />
+    </div>
+    <div class="switch-row">
+      <span>Velocidad en Tuberías</span>
+      <input type="checkbox" id="lyrPipeVel" />
+    </div>
+    <div class="switch-row">
+      <span>Flechas de Sentido de Flujo</span>
+      <input type="checkbox" id="lyrArrows" checked />
+    </div>
+    <div class="switch-row" style="border-bottom:none">
+      <span>Color Tuberías por</span>
+      <select class="select-pill" id="pipeColorMode">
+        <option value="vel">Velocidad</option>
+        <option value="flow">Caudal</option>
+        <option value="hl">Pérdida Unitaria</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- Element Inspector Bottom Sheet -->
+<div class="sheet-backdrop" id="inspectorBackdrop">
+  <div class="bottom-sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title" id="inspTitle">Elemento</span>
+      <button class="btn-tonal" id="closeInspector">Cerrar</button>
+    </div>
+    <div id="inspBody"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. BUILT-IN SAMPLE .INP MODELS
+// ============================================================================
+const SAMPLES = {
+  urban: {
+    name: 'Red Urbana Ejemplo.inp',
+    inp: `[TITLE]
+Red de Distribucion Urbana - Sector Norte
+
+[JUNCTIONS]
+;ID              Elev        Demand      Pattern
+J-1              102.5       4.2         ;
+J-2              100.0       6.5         ;
+J-3              98.4        8.0         ;
+J-4              96.0        5.5         ;
+J-5              99.2        7.4         ;
+J-6              95.5        9.1         ;
+J-7              94.0        6.8         ;
+J-8              97.1        4.9         ;
+
+[RESERVOIRS]
+;ID              Head        Pattern
+R-1              138.0       ;
+
+[PIPES]
+;ID              Node1           Node2           Length      Diameter    Roughness   MinorLoss   Status
+P-1              R-1             J-1             320         200         140         0           Open
+P-2              J-1             J-2             240         150         140         0           Open
+P-3              J-1             J-5             280         150         140         0           Open
+P-4              J-2             J-3             210         150         140         0           Open
+P-5              J-2             J-8             195         110         140         0           Open
+P-6              J-5             J-8             200         110         140         0           Open
+P-7              J-5             J-6             260         150         140         0           Open
+P-8              J-8             J-4             220         110         140         0           Open
+P-9              J-3             J-4             230         110         140         0           Open
+P-10             J-4             J-7             215         110         140         0           Open
+P-11             J-6             J-7             245         110         140         0           Open
+
+[OPTIONS]
+Units            LPS
+Headloss         H-W
+
+[COORDINATES]
+;Node            X-Coord         Y-Coord
+R-1              100             500
+J-1              260             500
+J-2              440             620
+J-3              650             620
+J-4              650             440
+J-5              440             360
+J-6              650             260
+J-7              830             350
+J-8              520             490
+[END]`
+  },
+  building: {
+    name: 'Sistema Presion Constante.inp',
+    inp: `[TITLE]
+Red Interior Presion Constante - Servicios Higienicos
+
+[JUNCTIONS]
+;ID              Elev        Demand
+N-1              3.2         0
+N-2              3.2         0
+N-3              3.2         0.45
+N-4              3.2         0.60
+N-5              3.2         0.35
+N-6              6.4         0
+N-7              6.4         0.50
+N-8              6.4         0.65
+
+[RESERVOIRS]
+;ID              Head
+EB-1             26.5
+
+[PIPES]
+;ID              Node1           Node2           Length      Diameter    Roughness   MinorLoss   Status
+T-1              EB-1            N-1             14.5        50          150         1.2         Open
+T-2              N-1             N-2             8.0         40          150         0.5         Open
+T-3              N-2             N-3             4.2         25          150         0.4         Open
+T-4              N-2             N-4             5.5         32          150         0.4         Open
+T-5              N-4             N-5             3.8         20          150         0.3         Open
+T-6              N-1             N-6             3.5         40          150         0.6         Open
+T-7              N-6             N-7             4.6         25          150         0.4         Open
+T-8              N-6             N-8             6.1         32          150         0.4         Open
+
+[OPTIONS]
+Units            LPS
+Headloss         H-W
+
+[COORDINATES]
+;Node            X-Coord         Y-Coord
+EB-1             100             200
+N-1              240             200
+N-2              380             140
+N-3              500             90
+N-4              500             170
+N-5              620             170
+N-6              380             300
+N-7              510             260
+N-8              510             340
+[END]`
+  }
+};
+
+// ============================================================================
+// 2. STATE & UNITS
+// ============================================================================
+let state = {
+  fileName: SAMPLES.urban.name,
+  units: 'SI',
+  dark: false,
+  activeView: 'map',
+  activeTableTab: 'nodes',
+  activeFileTab: 'history',
+  sortCol: null,
+  sortAsc: true,
+  searchQuery: '',
+  model: null,
+  selected: null,
+  historyList: [],
+  scannedFiles: [],
+  hasAllFilesAccess: true,
+  isScanning: false,
+  layers: {
+    nodeId: true,
+    nodePress: true,
+    nodeElev: false,
+    pipeFlow: true,
+    pipeDiam: false,
+    pipeVel: false,
+    arrows: true,
+    pipeColorMode: 'vel'
+  },
+  camera: { scale: 1, offsetX: 0, offsetY: 0 }
+};
+
+function fmtFlow(lps) {
+  if (state.units === 'SI') return `${lps.toFixed(2)} L/s`;
+  return `${(lps * 15.8503).toFixed(2)} gpm`;
+}
+function fmtPress(mca) {
+  if (state.units === 'SI') return `${mca.toFixed(2)} m.c.a.`;
+  return `${(mca * 1.42233).toFixed(2)} psi`;
+}
+function fmtLen(m) {
+  if (state.units === 'SI') return `${m.toFixed(2)} m`;
+  return `${(m * 3.28084).toFixed(2)} ft`;
+}
+function fmtDiam(mm) {
+  if (state.units === 'SI') return `${mm.toFixed(0)} mm`;
+  return `${(mm / 25.4).toFixed(2)} in`;
+}
+function fmtVel(ms) {
+  if (state.units === 'SI') return `${ms.toFixed(2)} m/s`;
+  return `${(ms * 3.28084).toFixed(2)} ft/s`;
+}
+function fmtBytes(bytes) {
+  if (!bytes || bytes <= 0) return '0 KB';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+function fmtDate(val) {
+  if (!val) return '';
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) + ' ' +
+         d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ============================================================================
+// 3. EPANET .INP PARSER
+// ============================================================================
+function parseInp(text) {
+  const model = {
+    title: 'Modelo WaterCAD',
+    nodes: new Map(),
+    links: [],
+    curves: new Map(),
+    options: { units: 'LPS', headloss: 'H-W' }
+  };
+
+  let section = '';
+  const lines = text.split(/\r?\n/);
+
+  for (let rawLine of lines) {
+    const semiIdx = rawLine.indexOf(';');
+    const clean = (semiIdx >= 0 ? rawLine.slice(0, semiIdx) : rawLine).trim();
+    if (!clean) continue;
+
+    if (clean.startsWith('[') && clean.endsWith(']')) {
+      section = clean.slice(1, -1).trim().toUpperCase();
+      continue;
+    }
+
+    const tokens = clean.split(/\s+/);
+
+    if (section === 'TITLE') {
+      model.title = clean;
+    } else if (section === 'OPTIONS' && tokens.length >= 2) {
+      const k = tokens[0].toUpperCase();
+      const v = tokens[1].toUpperCase();
+      if (k === 'UNITS') model.options.units = v;
+      if (k === 'HEADLOSS') model.options.headloss = v;
+    } else if (section === 'JUNCTIONS' && tokens.length >= 2) {
+      const id = tokens[0];
+      const elev = parseFloat(tokens[1]) || 0;
+      const demand = tokens.length >= 3 ? (parseFloat(tokens[2]) || 0) : 0;
+      model.nodes.set(id, {
+        id, type: 'JUNCTION', elev, demand, head: elev, pressure: 0, x: 0, y: 0, hasCoord: false
+      });
+    } else if (section === 'RESERVOIRS' && tokens.length >= 2) {
+      const id = tokens[0];
+      const head = parseFloat(tokens[1]) || 0;
+      model.nodes.set(id, {
+        id, type: 'RESERVOIR', elev: head, demand: 0, head, pressure: 0, x: 0, y: 0, hasCoord: false
+      });
+    } else if (section === 'TANKS' && tokens.length >= 3) {
+      const id = tokens[0];
+      const elev = parseFloat(tokens[1]) || 0;
+      const initLvl = parseFloat(tokens[2]) || 0;
+      model.nodes.set(id, {
+        id, type: 'TANK', elev, demand: 0, head: elev + initLvl, pressure: initLvl, x: 0, y: 0, hasCoord: false
+      });
+    } else if (section === 'DEMANDS' && tokens.length >= 2) {
+      const n = model.nodes.get(tokens[0]);
+      if (n) n.demand += parseFloat(tokens[1]) || 0;
+    } else if (section === 'PIPES' && tokens.length >= 6) {
+      const id = tokens[0];
+      const node1 = tokens[1];
+      const node2 = tokens[2];
+      const length = Math.max(0.01, parseFloat(tokens[3]) || 1);
+      const diameter = Math.max(1, parseFloat(tokens[4]) || 50);
+      const roughness = Math.max(0.0001, parseFloat(tokens[5]) || 140);
+      const minorLoss = tokens.length >= 7 ? (parseFloat(tokens[6]) || 0) : 0;
+      const status = tokens.length >= 8 ? tokens[7].toUpperCase() : 'OPEN';
+      model.links.push({
+        id, type: 'PIPE', node1, node2, length, diameter, roughness, minorLoss,
+        status: status === 'CLOSED' ? 'CLOSED' : 'OPEN',
+        flow: 0, velocity: 0, headloss: 0, unitHl: 0, vertices: []
+      });
+    } else if (section === 'PUMPS' && tokens.length >= 3) {
+      const id = tokens[0];
+      const node1 = tokens[1];
+      const node2 = tokens[2];
+      let headVal = 25;
+      let curveId = null;
+      for (let i = 3; i < tokens.length - 1; i++) {
+        if (tokens[i].toUpperCase() === 'HEAD') curveId = tokens[i + 1];
+        if (tokens[i].toUpperCase() === 'POWER') headVal = parseFloat(tokens[i + 1]) || 25;
+      }
+      model.links.push({
+        id, type: 'PUMP', node1, node2, length: 1, diameter: 100, roughness: 140, minorLoss: 0,
+        status: 'OPEN', curveId, pumpHead: headVal, flow: 0, velocity: 0, headloss: 0, unitHl: 0, vertices: []
+      });
+    } else if (section === 'VALVES' && tokens.length >= 6) {
+      const id = tokens[0];
+      const node1 = tokens[1];
+      const node2 = tokens[2];
+      const diameter = parseFloat(tokens[3]) || 100;
+      const vType = tokens[4].toUpperCase();
+      const setting = parseFloat(tokens[5]) || 0;
+      model.links.push({
+        id, type: 'VALVE', valveType: vType, setting, node1, node2, length: 1, diameter, roughness: 140,
+        minorLoss: 0, status: 'OPEN', flow: 0, velocity: 0, headloss: 0, unitHl: 0, vertices: []
+      });
+    } else if (section === 'CURVES' && tokens.length >= 3) {
+      const cid = tokens[0];
+      if (!model.curves.has(cid)) model.curves.set(cid, []);
+      model.curves.get(cid).push({ x: parseFloat(tokens[1]) || 0, y: parseFloat(tokens[2]) || 0 });
+    } else if (section === 'STATUS' && tokens.length >= 2) {
+      const lk = model.links.find(l => l.id === tokens[0]);
+      if (lk && tokens[1].toUpperCase() === 'CLOSED') lk.status = 'CLOSED';
+    } else if (section === 'COORDINATES' && tokens.length >= 3) {
+      const n = model.nodes.get(tokens[0]);
+      if (n) {
+        n.x = parseFloat(tokens[1]) || 0;
+        n.y = parseFloat(tokens[2]) || 0;
+        n.hasCoord = true;
+      }
+    } else if (section === 'VERTICES' && tokens.length >= 3) {
+      const lk = model.links.find(l => l.id === tokens[0]);
+      if (lk) {
+        lk.vertices.push({ x: parseFloat(tokens[1]) || 0, y: parseFloat(tokens[2]) || 0 });
+      }
+    }
+  }
+
+  const u = model.options.units;
+  const flowToLps = {
+    'LPS': 1, 'LPM': 1 / 60, 'MLD': 1000 / 86.4, 'CMH': 1000 / 3600,
+    'CMD': 1000 / 86400, 'CFS': 28.3168, 'GPM': 0.0630902, 'MGD': 43.8126
+  }[u] || 1;
+  const isUS = ['CFS', 'GPM', 'MGD', 'IMGD', 'AFD'].includes(u);
+
+  for (const n of model.nodes.values()) {
+    if (isUS) {
+      n.elev *= 0.3048;
+      n.head *= 0.3048;
+    }
+    n.demand *= flowToLps;
+  }
+  for (const lk of model.links) {
+    if (isUS) {
+      lk.length *= 0.3048;
+      lk.diameter *= 25.4;
+    }
+  }
+
+  let idx = 0;
+  const count = Math.max(1, model.nodes.size);
+  const cols = Math.ceil(Math.sqrt(count));
+  for (const n of model.nodes.values()) {
+    if (!n.hasCoord) {
+      n.x = 100 + (idx % cols) * 140;
+      n.y = 500 - Math.floor(idx / cols) * 140;
+    }
+    idx++;
+  }
+
+  return model;
+}
+
+// ============================================================================
+// 4. GLOBAL GRADIENT HYDRAULIC SOLVER (Todini & Pilati)
+// ============================================================================
+function solveHydraulics(model) {
+  if (!model || model.nodes.size === 0) return { converged: false, iterations: 0 };
+
+  const allNodes = Array.from(model.nodes.values());
+  const junctions = allNodes.filter(n => n.type === 'JUNCTION');
+  const fixedNodes = allNodes.filter(n => n.type !== 'JUNCTION');
+
+  if (fixedNodes.length === 0 && junctions.length > 0) {
+    junctions[0].type = 'RESERVOIR';
+    junctions[0].head = junctions[0].elev + 30;
+    fixedNodes.push(junctions.shift());
+  }
+
+  const jIndex = new Map();
+  junctions.forEach((n, i) => jIndex.set(n.id, i));
+  const nj = junctions.length;
+
+  const avgFixedHead = fixedNodes.reduce((s, n) => s + n.head, 0) / Math.max(1, fixedNodes.length);
+  for (const j of junctions) {
+    j.head = Math.max(j.elev + 10, avgFixedHead - 1);
+  }
+
+  const activeLinks = model.links.filter(lk =>
+    lk.status !== 'CLOSED' &&
+    model.nodes.has(lk.node1) &&
+    model.nodes.has(lk.node2) &&
+    lk.node1 !== lk.node2
+  );
+
+  for (const lk of model.links) {
+    lk.flow = 0;
+    lk.velocity = 0;
+    lk.headloss = 0;
+    lk.unitHl = 0;
+  }
+
+  if (nj === 0 || activeLinks.length === 0) {
+    for (const n of allNodes) n.pressure = n.head - n.elev;
+    return { converged: true, iterations: 1 };
+  }
+
+  const Q = new Float64Array(activeLinks.length);
+  for (let i = 0; i < activeLinks.length; i++) {
+    const lk = activeLinks[i];
+    const dM = lk.diameter / 1000;
+    Q[i] = 0.5 * (Math.PI * dM * dM / 4);
+  }
+
+  const isDW = model.options.headloss === 'D-W';
+
+  function linkResistance(lk, qAbs) {
+    const L = Math.max(0.05, lk.length);
+    const D = Math.max(0.005, lk.diameter / 1000);
+    const area = Math.PI * D * D / 4;
+    const km = (lk.minorLoss || 0) / (2 * 9.81 * area * area);
+
+    if (lk.type === 'PUMP') {
+      let h0 = lk.pumpHead || 25;
+      const curve = lk.curveId ? model.curves.get(lk.curveId) : null;
+      if (curve && curve.length >= 1) {
+        h0 = curve[0].y * (curve.length === 1 ? 1.33 : 1.0);
+      }
+      const rPump = h0 / Math.pow(0.05, 2);
+      return {
+        dh: -h0 + rPump * qAbs * qAbs,
+        deriv: Math.max(1e-4, 2 * rPump * qAbs)
+      };
+    }
+
+    if (isDW) {
+      const eps = (lk.roughness / 1000);
+      const rel = eps / (3.7 * D);
+      const f = 0.25 / Math.pow(Math.log10(Math.max(1e-7, rel)), 2);
+      const R = (f * L) / (2 * 9.81 * D * area * area) + km;
+      const qEff = Math.max(qAbs, 1e-7);
+      return {
+        dh: R * qEff * qAbs,
+        deriv: Math.max(1e-4, 2 * R * qEff)
+      };
+    } else {
+      const C = Math.max(20, lk.roughness);
+      const R = (10.67 * L) / (Math.pow(C, 1.852) * Math.pow(D, 4.871));
+      const nExp = 1.852;
+      const qEff = Math.max(qAbs, 1e-7);
+      const dh = R * Math.pow(qEff, nExp - 1) * qAbs + km * qEff * qAbs;
+      const deriv = Math.max(1e-4, nExp * R * Math.pow(qEff, nExp - 1) + 2 * km * qEff);
+      return { dh, deriv };
+    }
+  }
+
+  let iter = 0;
+  let maxErr = 1;
+  const maxIter = 45;
+
+  for (iter = 1; iter <= maxIter; iter++) {
+    const A = Array.from({ length: nj }, () => new Float64Array(nj));
+    const rhs = new Float64Array(nj);
+
+    for (let i = 0; i < nj; i++) {
+      rhs[i] = -(junctions[i].demand / 1000);
+    }
+
+    const invG = new Float64Array(activeLinks.length);
+    const dhArr = new Float64Array(activeLinks.length);
+
+    for (let k = 0; k < activeLinks.length; k++) {
+      const lk = activeLinks[k];
+      const n1 = model.nodes.get(lk.node1);
+      const n2 = model.nodes.get(lk.node2);
+      const q = Q[k];
+      const sign = q >= 0 ? 1 : -1;
+      const { dh, deriv } = linkResistance(lk, Math.abs(q));
+      const signedDh = sign * dh;
+      const gInv = 1.0 / deriv;
+      invG[k] = gInv;
+      dhArr[k] = signedDh;
+
+      const i1 = jIndex.get(n1.id);
+      const i2 = jIndex.get(n2.id);
+
+      if (i1 !== undefined) rhs[i1] -= q;
+      if (i2 !== undefined) rhs[i2] += q;
+
+      const h1 = n1.head;
+      const h2 = n2.head;
+      const corr = gInv * (signedDh - (h1 - h2));
+
+      if (i1 !== undefined) {
+        A[i1][i1] += gInv;
+        rhs[i1] -= corr;
+      }
+      if (i2 !== undefined) {
+        A[i2][i2] += gInv;
+        rhs[i2] += corr;
+      }
+      if (i1 !== undefined && i2 !== undefined) {
+        A[i1][i2] -= gInv;
+        A[i2][i1] -= gInv;
+      }
+    }
+
+    for (let i = 0; i < nj; i++) {
+      if (A[i][i] < 1e-10) A[i][i] = 1e-6;
+    }
+
+    const dH = gaussianSolve(A, rhs);
+    maxErr = 0;
+
+    for (let i = 0; i < nj; i++) {
+      junctions[i].head += dH[i];
+      if (Math.abs(dH[i]) > maxErr) maxErr = Math.abs(dH[i]);
+    }
+
+    for (let k = 0; k < activeLinks.length; k++) {
+      const lk = activeLinks[k];
+      const n1 = model.nodes.get(lk.node1);
+      const n2 = model.nodes.get(lk.node2);
+      const h1New = n1.head;
+      const h2New = n2.head;
+      const dQ = -invG[k] * (dhArr[k] - (h1New - h2New));
+      Q[k] += dQ;
+    }
+
+    if (maxErr < 1e-4) break;
+  }
+
+  for (const n of allNodes) {
+    n.pressure = n.head - n.elev;
+  }
+
+  for (let k = 0; k < activeLinks.length; k++) {
+    const lk = activeLinks[k];
+    const n1 = model.nodes.get(lk.node1);
+    const n2 = model.nodes.get(lk.node2);
+    const qLps = Q[k] * 1000;
+    const dM = lk.diameter / 1000;
+    const area = Math.PI * dM * dM / 4;
+    lk.flow = qLps;
+    lk.velocity = Math.abs(Q[k]) / area;
+    lk.headloss = Math.abs(n1.head - n2.head);
+    lk.unitHl = lk.length > 0 ? (lk.headloss / lk.length) * 1000 : 0;
+  }
+
+  return { converged: maxErr < 0.05, iterations: iter };
+}
+
+function gaussianSolve(A, b) {
+  const n = b.length;
+  const M = A.map((row, i) => {
+    const r = new Float64Array(n + 1);
+    r.set(row);
+    r[n] = b[i];
+    return r;
+  });
+
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < n; row++) {
+      if (Math.abs(M[row][col]) > Math.abs(M[pivot][col])) pivot = row;
+    }
+    const tmp = M[col];
+    M[col] = M[pivot];
+    M[pivot] = tmp;
+
+    if (Math.abs(M[col][col]) < 1e-12) continue;
+
+    for (let row = col + 1; row < n; row++) {
+      const factor = M[row][col] / M[col][col];
+      for (let j = col; j <= n; j++) {
+        M[row][j] -= factor * M[col][j];
+      }
+    }
+  }
+
+  const x = new Float64Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    let sum = M[i][n];
+    for (let j = i + 1; j < n; j++) sum -= M[i][j] * x[j];
+    x[i] = Math.abs(M[i][i]) > 1e-12 ? sum / M[i][i] : 0;
+  }
+  return x;
+}
+
+// ============================================================================
+// 5. COLOR SCALE HELPER
+// ============================================================================
+function valueToColor(val, min, max) {
+  if (max <= min + 1e-6) return '#1A73E8';
+  const t = Math.max(0, Math.min(1, (val - min) / (max - min)));
+  const stops = [
+    [26, 115, 232],
+    [18, 181, 203],
+    [30, 142, 62],
+    [249, 171, 0],
+    [217, 48, 37]
+  ];
+  const scaled = t * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(scaled));
+  const f = scaled - i;
+  const r = Math.round(stops[i][0] + f * (stops[i + 1][0] - stops[i][0]));
+  const g = Math.round(stops[i][1] + f * (stops[i + 1][1] - stops[i][1]));
+  const b = Math.round(stops[i][2] + f * (stops[i + 1][2] - stops[i][2]));
+  return `rgb(${r},${g},${b})`;
+}
+
+// ============================================================================
+// 6. CANVAS 2D RENDERER & GESTURES
+// ============================================================================
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+
+function fitNetwork() {
+  if (!state.model || state.model.nodes.size === 0) return;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const n of state.model.nodes.values()) {
+    minX = Math.min(minX, n.x);
+    maxX = Math.max(maxX, n.x);
+    minY = Math.min(minY, n.y);
+    maxY = Math.max(maxY, n.y);
+  }
+  for (const lk of state.model.links) {
+    for (const v of lk.vertices) {
+      minX = Math.min(minX, v.x);
+      maxX = Math.max(maxX, v.x);
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+    }
+  }
+
+  const dx = Math.max(10, maxX - minX);
+  const dy = Math.max(10, maxY - minY);
+  const pad = 75;
+  const scaleX = (rect.width - pad * 2) / dx;
+  const scaleY = (rect.height - pad * 2) / dy;
+  const scale = Math.min(scaleX, scaleY);
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  state.camera.scale = scale;
+  state.camera.offsetX = rect.width / 2 - cx * scale;
+  state.camera.offsetY = rect.height / 2 + cy * scale;
+  renderCanvas();
+}
+
+function worldToScreen(wx, wy) {
+  return {
+    x: wx * state.camera.scale + state.camera.offsetX,
+    y: -wy * state.camera.scale + state.camera.offsetY
+  };
+}
+
+function renderCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+  }
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+
+  const gridStep = 36;
+  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--grid-line');
+  ctx.lineWidth = 1;
+  for (let x = state.camera.offsetX % gridStep; x < rect.width; x += gridStep) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, rect.height); ctx.stroke();
+  }
+  for (let y = state.camera.offsetY % gridStep; y < rect.height; y += gridStep) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke();
+  }
+
+  if (!state.model) { ctx.restore(); return; }
+
+  const nodes = Array.from(state.model.nodes.values());
+  const links = state.model.links;
+
+  const pressures = nodes.map(n => n.pressure);
+  const pMin = pressures.length ? Math.min(...pressures) : 0;
+  const pMax = pressures.length ? Math.max(...pressures) : 1;
+
+  const mode = state.layers.pipeColorMode;
+  const pipeVals = links.map(l => mode === 'flow' ? Math.abs(l.flow) : mode === 'hl' ? l.unitHl : l.velocity);
+  const lMin = pipeVals.length ? Math.min(...pipeVals) : 0;
+  const lMax = pipeVals.length ? Math.max(...pipeVals) : 1;
+
+  const pFactor = state.units === 'SI' ? 1 : 1.42233;
+  document.getElementById('nodeLegendTitle').textContent =
+    state.units === 'SI' ? 'Nodos: Presión (m.c.a.)' : 'Nodos: Presión (psi)';
+  document.getElementById('nodeMinLbl').textContent = (pMin * pFactor).toFixed(2);
+  document.getElementById('nodeMaxLbl').textContent = (pMax * pFactor).toFixed(2);
+
+  if (mode === 'flow') {
+    const fFactor = state.units === 'SI' ? 1 : 15.8503;
+    document.getElementById('pipeLegendTitle').textContent =
+      state.units === 'SI' ? 'Tuberías: Caudal (L/s)' : 'Tuberías: Caudal (gpm)';
+    document.getElementById('pipeMinLbl').textContent = (lMin * fFactor).toFixed(2);
+    document.getElementById('pipeMaxLbl').textContent = (lMax * fFactor).toFixed(2);
+  } else if (mode === 'hl') {
+    document.getElementById('pipeLegendTitle').textContent = 'Tuberías: Pérdida (m/km)';
+    document.getElementById('pipeMinLbl').textContent = lMin.toFixed(1);
+    document.getElementById('pipeMaxLbl').textContent = lMax.toFixed(1);
+  } else {
+    const vFactor = state.units === 'SI' ? 1 : 3.28084;
+    document.getElementById('pipeLegendTitle').textContent =
+      state.units === 'SI' ? 'Tuberías: Velocidad (m/s)' : 'Tuberías: Velocidad (ft/s)';
+    document.getElementById('pipeMinLbl').textContent = (lMin * vFactor).toFixed(2);
+    document.getElementById('pipeMaxLbl').textContent = (lMax * vFactor).toFixed(2);
+  }
+
+  for (const lk of links) {
+    const n1 = state.model.nodes.get(lk.node1);
+    const n2 = state.model.nodes.get(lk.node2);
+    if (!n1 || !n2) continue;
+
+    const pts = [n1, ...lk.vertices, n2].map(p => worldToScreen(p.x, p.y));
+    const val = mode === 'flow' ? Math.abs(lk.flow) : mode === 'hl' ? lk.unitHl : lk.velocity;
+    const isSelected = state.selected && state.selected.type === 'pipe' && state.selected.id === lk.id;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+
+    if (isSelected) {
+      ctx.strokeStyle = 'rgba(11, 87, 208, 0.28)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = lk.status === 'CLOSED' ? '#9AA0A6' : valueToColor(val, lMin, lMax);
+    ctx.lineWidth = isSelected ? 4.2 : 2.8;
+    if (lk.status === 'CLOSED') ctx.setLineDash([6, 5]);
+    ctx.stroke();
+    ctx.restore();
+
+    const midIdx = Math.floor((pts.length - 1) / 2);
+    const a = pts[midIdx];
+    const b = pts[midIdx + 1];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+
+    if (state.layers.arrows && lk.status !== 'CLOSED' && segLen > 18) {
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) + (lk.flow < 0 ? Math.PI : 0);
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(ang);
+      ctx.fillStyle = valueToColor(val, lMin, lMax);
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(-4, -4);
+      ctx.lineTo(-4, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const parts = [];
+    if (state.layers.pipeFlow) parts.push(fmtFlow(Math.abs(lk.flow)));
+    if (state.layers.pipeDiam) parts.push(fmtDiam(lk.diameter));
+    if (state.layers.pipeVel) parts.push(fmtVel(lk.velocity));
+    if (parts.length > 0 && segLen > 24) {
+      drawTag(parts.join(' · '), mx, my - 12);
+    }
+  }
+
+  for (const n of nodes) {
+    const p = worldToScreen(n.x, n.y);
+    const isSelected = state.selected && state.selected.type === 'node' && state.selected.id === n.id;
+
+    if (isSelected) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(11, 87, 208, 0.24)';
+      ctx.fill();
+    }
+
+    if (n.type === 'RESERVOIR' || n.type === 'TANK') {
+      ctx.save();
+      ctx.fillStyle = '#0288D1';
+      ctx.strokeStyle = '#01579B';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 10, p.y - 8);
+      ctx.lineTo(p.x + 10, p.y - 8);
+      ctx.lineTo(p.x + 7, p.y + 8);
+      ctx.lineTo(p.x - 7, p.y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, isSelected ? 6.5 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = valueToColor(n.pressure, pMin, pMax);
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = state.dark ? '#1B1E24' : '#FFFFFF';
+      ctx.stroke();
+    }
+
+    const tags = [];
+    if (state.layers.nodeId) tags.push(n.id);
+    if (state.layers.nodePress && n.type === 'JUNCTION') tags.push(fmtPress(n.pressure));
+    if (state.layers.nodeElev) tags.push(`Z:${fmtLen(n.elev)}`);
+    if (tags.length > 0) {
+      drawTag(tags.join(' · '), p.x, p.y + 15);
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawTag(text, x, y) {
+  ctx.save();
+  ctx.font = '600 10px Roboto, sans-serif';
+  const w = ctx.measureText(text).width + 8;
+  const h = 15;
+  ctx.fillStyle = state.dark ? 'rgba(27,30,36,0.88)' : 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
+  ctx.fill();
+  ctx.fillStyle = state.dark ? '#E3E2E6' : '#1F1F1F';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+// Touch & Mouse Canvas Interaction
+let pointers = new Map();
+let lastPinchDist = null;
+let dragMoved = false;
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  dragMoved = false;
+  if (pointers.size === 2) {
+    const pts = Array.from(pointers.values());
+    lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId);
+  const curr = { x: e.clientX, y: e.clientY };
+
+  if (pointers.size === 1) {
+    const dx = curr.x - prev.x;
+    const dy = curr.y - prev.y;
+    if (Math.hypot(dx, dy) > 3) dragMoved = true;
+    state.camera.offsetX += dx;
+    state.camera.offsetY += dy;
+    pointers.set(e.pointerId, curr);
+    renderCanvas();
+  } else if (pointers.size === 2) {
+    pointers.set(e.pointerId, curr);
+    const pts = Array.from(pointers.values());
+    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    if (lastPinchDist && dist > 0) {
+      const rect = canvas.getBoundingClientRect();
+      const midX = (pts[0].x + pts[1].x) / 2 - rect.left;
+      const midY = (pts[0].y + pts[1].y) / 2 - rect.top;
+      zoomAt(dist / lastPinchDist, midX, midY);
+    }
+    lastPinchDist = dist;
+    dragMoved = true;
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinchDist = null;
+  if (!dragMoved && pointers.size === 0) {
+    const rect = canvas.getBoundingClientRect();
+    handleCanvasTap(e.clientX - rect.left, e.clientY - rect.top);
+  }
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const factor = e.deltaY < 0 ? 1.15 : 0.87;
+  zoomAt(factor, e.clientX - rect.left, e.clientY - rect.top);
+}, { passive: false });
+
+function zoomAt(factor, sx, sy) {
+  const newScale = Math.max(0.02, Math.min(200, state.camera.scale * factor));
+  const ratio = newScale / state.camera.scale;
+  state.camera.offsetX = sx - (sx - state.camera.offsetX) * ratio;
+  state.camera.offsetY = sy - (sy - state.camera.offsetY) * ratio;
+  state.camera.scale = newScale;
+  renderCanvas();
+}
+
+function handleCanvasTap(sx, sy) {
+  if (!state.model) return;
+  let bestNode = null;
+  let bestDist = 22;
+
+  for (const n of state.model.nodes.values()) {
+    const p = worldToScreen(n.x, n.y);
+    const d = Math.hypot(p.x - sx, p.y - sy);
+    if (d < bestDist) {
+      bestDist = d;
+      bestNode = n;
+    }
+  }
+
+  if (bestNode) {
+    openInspector('node', bestNode.id);
+    return;
+  }
+
+  let bestPipe = null;
+  let bestPipeDist = 16;
+  for (const lk of state.model.links) {
+    const n1 = state.model.nodes.get(lk.node1);
+    const n2 = state.model.nodes.get(lk.node2);
+    if (!n1 || !n2) continue;
+    const pts = [n1, ...lk.vertices, n2].map(p => worldToScreen(p.x, p.y));
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = distToSegment(sx, sy, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+      if (d < bestPipeDist) {
+        bestPipeDist = d;
+        bestPipe = lk;
+      }
+    }
+  }
+
+  if (bestPipe) {
+    openInspector('pipe', bestPipe.id);
+  }
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+  if (l2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+
+// ============================================================================
+// 7. INSPECTOR, TABLES & SUMMARY RENDERERS
+// ============================================================================
+function openInspector(type, id) {
+  state.selected = { type, id };
+  renderCanvas();
+  const body = document.getElementById('inspBody');
+
+  if (type === 'node') {
+    const n = state.model.nodes.get(id);
+    if (!n) return;
+    document.getElementById('inspTitle').textContent = `Nodo ${n.id} (${n.type})`;
+    body.innerHTML = `
+      <div class="prop-grid">
+        <div class="prop-box"><div class="prop-k">Cota (Elevación)</div><div class="prop-v">${fmtLen(n.elev)}</div></div>
+        <div class="prop-box"><div class="prop-k">Demanda Base</div><div class="prop-v">${fmtFlow(n.demand)}</div></div>
+        <div class="prop-box"><div class="prop-k">Cota Piezométrica</div><div class="prop-v">${fmtLen(n.head)}</div></div>
+        <div class="prop-box"><div class="prop-k">Presión Calculada</div><div class="prop-v" style="color:var(--primary)">${fmtPress(n.pressure)}</div></div>
+      </div>
+      ${n.type === 'JUNCTION' ? `
+      <div class="kpi-label">Editar Demanda Base (L/s) y Recalcular:</div>
+      <div class="edit-row">
+        <input type="number" step="0.05" class="edit-input" id="editDemandInput" value="${n.demand.toFixed(3)}" />
+        <button class="btn-filled" id="btnApplyNodeEdit">Aplicar</button>
+      </div>` : ''}
+    `;
+    const applyBtn = document.getElementById('btnApplyNodeEdit');
+    if (applyBtn) {
+      applyBtn.onclick = () => {
+        n.demand = parseFloat(document.getElementById('editDemandInput').value) || 0;
+        recalculateAll();
+        openInspector('node', n.id);
+      };
+    }
+  } else {
+    const lk = state.model.links.find(l => l.id === id);
+    if (!lk) return;
+    document.getElementById('inspTitle').textContent = `Tubería ${lk.id} (${lk.node1} → ${lk.node2})`;
+    body.innerHTML = `
+      <div class="prop-grid">
+        <div class="prop-box"><div class="prop-k">Longitud</div><div class="prop-v">${fmtLen(lk.length)}</div></div>
+        <div class="prop-box"><div class="prop-k">Diámetro Interno</div><div class="prop-v">${fmtDiam(lk.diameter)}</div></div>
+        <div class="prop-box"><div class="prop-k">Rugosidad</div><div class="prop-v">${lk.roughness}</div></div>
+        <div class="prop-box"><div class="prop-k">Estado</div><div class="prop-v">${lk.status}</div></div>
+        <div class="prop-box"><div class="prop-k">Caudal</div><div class="prop-v" style="color:var(--primary)">${fmtFlow(Math.abs(lk.flow))}</div></div>
+        <div class="prop-box"><div class="prop-k">Velocidad</div><div class="prop-v">${fmtVel(lk.velocity)}</div></div>
+        <div class="prop-box"><div class="prop-k">Pérdida de Carga (hf)</div><div class="prop-v">${fmtLen(lk.headloss)}</div></div>
+        <div class="prop-box"><div class="prop-k">Gradiente (S)</div><div class="prop-v">${lk.unitHl.toFixed(2)} m/km</div></div>
+      </div>
+      <div class="kpi-label">Editar Diámetro (mm) o Estado y Recalcular:</div>
+      <div class="edit-row">
+        <input type="number" step="1" class="edit-input" id="editDiamInput" value="${lk.diameter.toFixed(1)}" />
+        <select class="select-pill" id="editStatusSelect">
+          <option value="OPEN" ${lk.status === 'OPEN' ? 'selected' : ''}>Abierta</option>
+          <option value="CLOSED" ${lk.status === 'CLOSED' ? 'selected' : ''}>Cerrada</option>
+        </select>
+        <button class="btn-filled" id="btnApplyPipeEdit">Aplicar</button>
+      </div>
+    `;
+    document.getElementById('btnApplyPipeEdit').onclick = () => {
+      lk.diameter = Math.max(1, parseFloat(document.getElementById('editDiamInput').value) || lk.diameter);
+      lk.status = document.getElementById('editStatusSelect').value;
+      recalculateAll();
+      openInspector('pipe', lk.id);
+    };
+  }
+
+  document.getElementById('inspectorBackdrop').classList.add('open');
+}
+
+function renderTables() {
+  if (!state.model) return;
+  const head = document.getElementById('flexHead');
+  const body = document.getElementById('flexBody');
+  const q = state.searchQuery.toLowerCase();
+
+  let columns = [];
+  let rows = [];
+
+  if (state.activeTableTab === 'nodes') {
+    columns = [
+      { key: 'id', label: 'ID Nodo' },
+      { key: 'type', label: 'Tipo' },
+      { key: 'elev', label: state.units === 'SI' ? 'Cota (m)' : 'Cota (ft)', fmt: v => (v * (state.units === 'SI' ? 1 : 3.28084)).toFixed(2) },
+      { key: 'demand', label: state.units === 'SI' ? 'Demanda (L/s)' : 'Demanda (gpm)', fmt: v => (v * (state.units === 'SI' ? 1 : 15.8503)).toFixed(2) },
+      { key: 'head', label: state.units === 'SI' ? 'HGL (m)' : 'HGL (ft)', fmt: v => (v * (state.units === 'SI' ? 1 : 3.28084)).toFixed(2) },
+      { key: 'pressure', label: state.units === 'SI' ? 'Presión (m.c.a.)' : 'Presión (psi)', fmt: v => (v * (state.units === 'SI' ? 1 : 1.42233)).toFixed(2) }
+    ];
+    rows = Array.from(state.model.nodes.values()).map(n => ({ ...n, _type: 'node' }));
+  } else if (state.activeTableTab === 'pipes') {
+    columns = [
+      { key: 'id', label: 'ID Tubería' },
+      { key: 'node1', label: 'Inicio' },
+      { key: 'node2', label: 'Fin' },
+      { key: 'length', label: state.units === 'SI' ? 'Long. (m)' : 'Long. (ft)', fmt: v => (v * (state.units === 'SI' ? 1 : 3.28084)).toFixed(2) },
+      { key: 'diameter', label: state.units === 'SI' ? 'Diám. (mm)' : 'Diám. (in)', fmt: v => (v / (state.units === 'SI' ? 1 : 25.4)).toFixed(1) },
+      { key: 'roughness', label: 'C / Rug.' },
+      { key: 'flowAbs', label: state.units === 'SI' ? 'Caudal (L/s)' : 'Caudal (gpm)', fmt: v => (v * (state.units === 'SI' ? 1 : 15.8503)).toFixed(2) },
+      { key: 'velocity', label: state.units === 'SI' ? 'Vel. (m/s)' : 'Vel. (ft/s)', fmt: v => (v * (state.units === 'SI' ? 1 : 3.28084)).toFixed(2) },
+      { key: 'headloss', label: state.units === 'SI' ? 'hf (m)' : 'hf (ft)', fmt: v => (v * (state.units === 'SI' ? 1 : 3.28084)).toFixed(3) },
+      { key: 'unitHl', label: 'S (m/km)', fmt: v => v.toFixed(2) }
+    ];
+    rows = state.model.links.filter(l => l.type === 'PIPE').map(l => ({ ...l, flowAbs: Math.abs(l.flow), _type: 'pipe' }));
+  } else {
+    columns = [
+      { key: 'id', label: 'ID Equipo' },
+      { key: 'kind', label: 'Clase' },
+      { key: 'detail', label: 'Parámetro / Consigna' },
+      { key: 'val', label: 'Valor / Estado' }
+    ];
+    for (const n of state.model.nodes.values()) {
+      if (n.type !== 'JUNCTION') {
+        rows.push({ id: n.id, kind: n.type, detail: 'Cota / Nivel', val: fmtLen(n.head), _type: 'node' });
+      }
+    }
+    for (const l of state.model.links) {
+      if (l.type !== 'PIPE') {
+        rows.push({ id: l.id, kind: l.type, detail: `${l.node1} → ${l.node2}`, val: fmtFlow(Math.abs(l.flow)), _type: 'pipe' });
+      }
+    }
+  }
+
+  if (q) {
+    rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(q)));
+  }
+
+  if (state.sortCol) {
+    const col = state.sortCol;
+    const dir = state.sortAsc ? 1 : -1;
+    rows.sort((a, b) => {
+      if (typeof a[col] === 'number' && typeof b[col] === 'number') return (a[col] - b[col]) * dir;
+      return String(a[col]).localeCompare(String(b[col])) * dir;
+    });
+  }
+
+  head.innerHTML = '<tr>' + columns.map(c => `<th data-col="${c.key}">${c.label}</th>`).join('') + '</tr>';
+  head.querySelectorAll('th').forEach(th => {
+    th.onclick = () => {
+      const col = th.dataset.col;
+      if (state.sortCol === col) state.sortAsc = !state.sortAsc;
+      else { state.sortCol = col; state.sortAsc = true; }
+      renderTables();
+    };
+  });
+
+  body.innerHTML = rows.map(r => {
+    const tds = columns.map(c => {
+      const raw = r[c.key];
+      const txt = c.fmt ? c.fmt(raw) : raw;
+      return `<td>${txt}</td>`;
+    }).join('');
+    return `<tr data-etype="${r._type}" data-eid="${r.id}">${tds}</tr>`;
+  }).join('');
+
+  body.querySelectorAll('tr').forEach(tr => {
+    tr.onclick = () => {
+      switchView('map');
+      openInspector(tr.dataset.etype, tr.dataset.eid);
+    };
+  });
+}
+
+function renderSummary() {
+  if (!state.model) return;
+  const nodes = Array.from(state.model.nodes.values());
+  const junctions = nodes.filter(n => n.type === 'JUNCTION');
+  const pipes = state.model.links.filter(l => l.type === 'PIPE');
+
+  const totalDem = junctions.reduce((s, n) => s + n.demand, 0);
+  const minP = junctions.length ? Math.min(...junctions.map(n => n.pressure)) : 0;
+  const maxP = junctions.length ? Math.max(...junctions.map(n => n.pressure)) : 0;
+  const maxV = pipes.length ? Math.max(...pipes.map(p => p.velocity)) : 0;
+
+  const alerts = [];
+  for (const j of junctions) {
+    if (j.pressure < 0) {
+      alerts.push({ level: 'err', text: `Presión negativa en ${j.id}: ${fmtPress(j.pressure)}`, type: 'node', id: j.id });
+    } else if (j.pressure < 10) {
+      alerts.push({ level: 'warn', text: `Presión baja (< 10 m.c.a.) en ${j.id}: ${fmtPress(j.pressure)}`, type: 'node', id: j.id });
+    }
+  }
+  for (const p of pipes) {
+    if (p.velocity > 2.5) {
+      alerts.push({ level: 'warn', text: `Velocidad alta (> 2.5 m/s) en ${p.id}: ${fmtVel(p.velocity)}`, type: 'pipe', id: p.id });
+    }
+  }
+
+  document.getElementById('summaryContent').innerHTML = `
+    <div class="kpi-grid">
+      <div class="card"><div class="kpi-label">Nodos / Uniones</div><div class="kpi-val">${nodes.length}</div></div>
+      <div class="card"><div class="kpi-label">Tuberías</div><div class="kpi-val">${pipes.length}</div></div>
+      <div class="card"><div class="kpi-label">Demanda Total</div><div class="kpi-val">${fmtFlow(totalDem)}</div></div>
+      <div class="card"><div class="kpi-label">Velocidad Máxima</div><div class="kpi-val">${fmtVel(maxV)}</div></div>
+      <div class="card"><div class="kpi-label">Presión Mínima</div><div class="kpi-val">${fmtPress(minP)}</div></div>
+      <div class="card"><div class="kpi-label">Presión Máxima</div><div class="kpi-val">${fmtPress(maxP)}</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Diagnóstico Hidráulico (${alerts.length})</div>
+      ${alerts.length === 0
+        ? '<div class="badge badge-ok">Sin alertas de presión negativa o exceso de velocidad</div>'
+        : alerts.map(a => `
+          <div class="alert-item badge-${a.level}" data-etype="${a.type}" data-eid="${a.id}">
+            <span>${a.text}</span>
+            <strong>Ver →</strong>
+          </div>`).join('')}
+    </div>
+  `;
+
+  document.querySelectorAll('.alert-item').forEach(el => {
+    el.onclick = () => {
+      switchView('map');
+      openInspector(el.dataset.etype, el.dataset.eid);
+    };
+  });
+}
+
+// ============================================================================
+// 8. HISTORY & DEVICE SCANNER UI
+// ============================================================================
+function renderHistoryList() {
+  const container = document.getElementById('historyListContainer');
+  const badge = document.getElementById('historyBadge');
+  const list = state.historyList || [];
+
+  if (list.length > 0) {
+    badge.textContent = list.length > 9 ? '9+' : String(list.length);
+    badge.classList.add('visible');
+  } else {
+    badge.classList.remove('visible');
+  }
+
+  if (list.length === 0) {
+    container.innerHTML = `<div class="empty-state">Aún no has abierto ningún archivo .INP.<br>Los archivos que abras desde WhatsApp o Descargas aparecerán aquí automáticamente.</div>`;
+    return;
+  }
+
+  container.innerHTML = list.map(item => `
+    <div class="file-item">
+      <div class="file-item-main" data-open-hist="${item.id}">
+        <div class="file-item-name">${escapeHtml(item.fileName)}</div>
+        <div class="file-item-meta">
+          <span class="badge badge-info">${escapeHtml(item.source || 'Archivo')}</span>
+          <span>${item.nodes || 0} nodos · ${item.pipes || 0} tub.</span>
+          <span>${fmtBytes(item.size)}</span>
+          <span>${fmtDate(item.openedAt)}</span>
+        </div>
+      </div>
+      <button class="icon-btn-del" data-del-hist="${item.id}" title="Quitar del historial">✕</button>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('[data-open-hist]').forEach(el => {
+    el.onclick = () => {
+      const id = el.getAttribute('data-open-hist');
+      document.getElementById('filesHubBackdrop').classList.remove('open');
+      if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+        window.AndroidBridge.postMessage(JSON.stringify({ action: 'openHistoryItem', id }));
+      } else {
+        const found = list.find(x => x.id === id);
+        if (found && found.content) loadInpContent(found.fileName, found.content, false);
+      }
+    };
+  });
+
+  container.querySelectorAll('[data-del-hist]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-del-hist');
+      if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+        window.AndroidBridge.postMessage(JSON.stringify({ action: 'deleteHistoryItem', id }));
+      } else {
+        state.historyList = state.historyList.filter(x => x.id !== id);
+        saveBrowserHistory();
+        renderHistoryList();
+      }
+    };
+  });
+}
+
+function renderScannerList() {
+  const container = document.getElementById('scannerListContainer');
+  const banner = document.getElementById('scannerPermissionBanner');
+  const filter = (document.getElementById('scannerFilterInput').value || '').toLowerCase();
+
+  if (!state.hasAllFilesAccess && window.AndroidBridge) {
+    banner.innerHTML = `
+      <div class="banner-box">
+        <div>Para encontrar archivos .INP dentro de subcarpetas de WhatsApp o Telegram, activa el acceso a archivos del dispositivo:</div>
+        <button class="btn-filled" id="btnGrantAllAccess" style="align-self:flex-start">Permitir escaneo completo</button>
+      </div>
+    `;
+    document.getElementById('btnGrantAllAccess').onclick = () => {
+      window.AndroidBridge.postMessage(JSON.stringify({ action: 'requestAllFilesAccess' }));
+    };
+  } else {
+    banner.innerHTML = '';
+  }
+
+  if (state.isScanning) {
+    container.innerHTML = `<div class="empty-state">Buscando archivos .INP en el celular...</div>`;
+    return;
+  }
+
+  let files = state.scannedFiles || [];
+  if (filter) {
+    files = files.filter(f =>
+      (f.name || '').toLowerCase().includes(filter) ||
+      (f.folder || '').toLowerCase().includes(filter)
+    );
+  }
+
+  if (files.length === 0) {
+    container.innerHTML = `<div class="empty-state">No se encontraron archivos .INP en las carpetas escaneadas.<br>Pulsa <strong>Escanear</strong> o usa el botón <strong>Abrir</strong> superior.</div>`;
+    return;
+  }
+
+  container.innerHTML = files.map((f, idx) => `
+    <div class="file-item">
+      <div class="file-item-main" data-scan-idx="${idx}">
+        <div class="file-item-name">${escapeHtml(f.name)}</div>
+        <div class="file-item-meta">
+          <span class="badge badge-ok">📁 ${escapeHtml(f.folder || 'Celular')}</span>
+          <span>${fmtBytes(f.size)}</span>
+          <span>${fmtDate(f.modified)}</span>
+        </div>
+      </div>
+      <button class="btn-filled" data-scan-idx="${idx}" style="height:30px;padding:0 10px">Ver</button>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('[data-scan-idx]').forEach(el => {
+    el.onclick = () => {
+      const idx = parseInt(el.getAttribute('data-scan-idx'), 10);
+      const item = files[idx];
+      if (!item) return;
+      document.getElementById('filesHubBackdrop').classList.remove('open');
+      if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+        window.AndroidBridge.postMessage(JSON.stringify({
+          action: 'openScannedFile',
+          path: item.path || '',
+          uri: item.uri || '',
+          name: item.name || 'modelo.inp',
+          folder: item.folder || 'Celular'
+        }));
+      }
+    };
+  });
+}
+
+function triggerDeviceScan() {
+  state.isScanning = true;
+  renderScannerList();
+  if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+    window.AndroidBridge.postMessage(JSON.stringify({ action: 'scanDevice' }));
+  } else {
+    state.isScanning = false;
+    state.scannedFiles = [];
+    renderScannerList();
+  }
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
+// Browser-only fallback history persistence
+function loadBrowserHistory() {
+  if (window.AndroidBridge) return;
+  try {
+    const raw = localStorage.getItem('watercad_inp_history');
+    if (raw) state.historyList = JSON.parse(raw);
+  } catch (_) {}
+  renderHistoryList();
+}
+function saveBrowserHistory() {
+  if (window.AndroidBridge) return;
+  try {
+    localStorage.setItem('watercad_inp_history', JSON.stringify(state.historyList.slice(0, 15)));
+  } catch (_) {}
+}
+
+// ============================================================================
+// 9. LOAD, RECALCULATE & ANDROID BRIDGE
+// ============================================================================
+function recalculateAll() {
+  if (!state.model) return;
+  const res = solveHydraulics(state.model);
+  const dot = document.getElementById('convDot');
+  const txt = document.getElementById('convText');
+  if (res.converged) {
+    dot.classList.remove('warn');
+    txt.textContent = `Convergido (${res.iterations} it.)`;
+  } else {
+    dot.classList.add('warn');
+    txt.textContent = `Aprox. (${res.iterations} it.)`;
+  }
+  renderCanvas();
+  renderTables();
+  renderSummary();
+}
+
+function loadInpContent(fileName, content, isSample = false) {
+  state.fileName = fileName;
+  state.selected = null;
+  document.getElementById('fileNameLabel').textContent = fileName;
+  if (!isSample) {
+    document.getElementById('sampleSelect').value = 'custom';
+    if (!window.AndroidBridge) {
+      state.historyList = state.historyList.filter(x => x.fileName !== fileName);
+      state.historyList.unshift({
+        id: String(Date.now()),
+        fileName,
+        content,
+        source: 'Navegador',
+        openedAt: new Date().toISOString(),
+        size: content.length,
+        nodes: 0,
+        pipes: 0
+      });
+      saveBrowserHistory();
+      renderHistoryList();
+    }
+  }
+  state.model = parseInp(content);
+  recalculateAll();
+  fitNetwork();
+}
+
+// Hooks called natively by Android MainActivity / Flutter
+window.loadExternalInp = function(fileName, content) {
+  loadInpContent(fileName, content, false);
+  switchView('map');
+};
+
+window.onHistoryLoaded = function(list) {
+  state.historyList = Array.isArray(list) ? list : [];
+  renderHistoryList();
+};
+
+window.onDeviceScanResult = function(res) {
+  state.isScanning = false;
+  state.hasAllFilesAccess = res && res.hasAllFilesAccess !== false;
+  state.scannedFiles = (res && Array.isArray(res.files)) ? res.files : [];
+  renderScannerList();
+};
+
+window.handleAndroidBack = function() {
+  const hub = document.getElementById('filesHubBackdrop');
+  const layers = document.getElementById('layersBackdrop');
+  const insp = document.getElementById('inspectorBackdrop');
+  if (hub.classList.contains('open')) { hub.classList.remove('open'); return true; }
+  if (layers.classList.contains('open')) { layers.classList.remove('open'); return true; }
+  if (insp.classList.contains('open')) { insp.classList.remove('open'); return true; }
+  if (state.activeView !== 'map') { switchView('map'); return true; }
+  return false;
+};
+
+function switchView(viewName) {
+  state.activeView = viewName;
+  document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById(`view-${viewName}`).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.view === viewName);
+  });
+  if (viewName === 'map') renderCanvas();
+}
+
+// Event Listeners
+document.querySelectorAll('.nav-item').forEach(btn => {
+  btn.onclick = () => switchView(btn.dataset.view);
+});
+
+document.querySelectorAll('.seg-btn[data-tab]').forEach(btn => {
+  btn.onclick = () => {
+    state.activeTableTab = btn.dataset.tab;
+    state.sortCol = null;
+    document.querySelectorAll('.seg-btn[data-tab]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderTables();
+  };
+});
+
+document.querySelectorAll('.seg-btn[data-filetab]').forEach(btn => {
+  btn.onclick = () => {
+    state.activeFileTab = btn.dataset.filetab;
+    document.querySelectorAll('.seg-btn[data-filetab]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-history').style.display = state.activeFileTab === 'history' ? 'block' : 'none';
+    document.getElementById('tab-scanner').style.display = state.activeFileTab === 'scanner' ? 'block' : 'none';
+    if (state.activeFileTab === 'scanner' && state.scannedFiles.length === 0) {
+      triggerDeviceScan();
+    }
+  };
+});
+
+document.getElementById('btnFilesHub').onclick = () => {
+  document.getElementById('filesHubBackdrop').classList.add('open');
+  if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+    window.AndroidBridge.postMessage(JSON.stringify({ action: 'getHistory' }));
+  }
+  renderHistoryList();
+};
+
+document.getElementById('closeFilesHub').onclick = () => document.getElementById('filesHubBackdrop').classList.remove('open');
+document.getElementById('filesHubBackdrop').onclick = () => document.getElementById('filesHubBackdrop').classList.remove('open');
+
+document.getElementById('btnClearHistory').onclick = () => {
+  if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+    window.AndroidBridge.postMessage(JSON.stringify({ action: 'clearHistory' }));
+  } else {
+    state.historyList = [];
+    saveBrowserHistory();
+    renderHistoryList();
+  }
+};
+
+document.getElementById('btnRescanDevice').onclick = triggerDeviceScan;
+document.getElementById('scannerFilterInput').oninput = renderScannerList;
+
+document.getElementById('tableSearch').oninput = (e) => {
+  state.searchQuery = e.target.value;
+  renderTables();
+};
+
+document.getElementById('sampleSelect').onchange = (e) => {
+  const key = e.target.value;
+  if (SAMPLES[key]) loadInpContent(SAMPLES[key].name, SAMPLES[key].inp, true);
+};
+
+document.getElementById('btnOpenInp').onclick = () => {
+  if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+    window.AndroidBridge.postMessage(JSON.stringify({ action: 'pickInp' }));
+  } else {
+    document.getElementById('hiddenFileInput').click();
+  }
+};
+
+document.getElementById('hiddenFileInput').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => loadInpContent(file.name, reader.result, false);
+  reader.readAsText(file);
+};
+
+document.getElementById('btnExportCsv').onclick = () => {
+  const table = document.getElementById('flexTable');
+  const lines = [];
+  table.querySelectorAll('tr').forEach(tr => {
+    const cells = Array.from(tr.querySelectorAll('th,td')).map(c => `"${c.textContent.replace(/"/g, '""')}"`);
+    lines.push(cells.join(','));
+  });
+  const csv = lines.join('\n');
+  const csvName = `${state.activeTableTab}_watercad.csv`;
+
+  if (window.AndroidBridge && window.AndroidBridge.postMessage) {
+    window.AndroidBridge.postMessage(JSON.stringify({ action: 'exportCsv', fileName: csvName, content: csv }));
+  } else {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = csvName;
+    a.click();
+  }
+};
+
+document.getElementById('btnUnits').onclick = () => {
+  state.units = state.units === 'SI' ? 'US' : 'SI';
+  document.getElementById('btnUnits').textContent = state.units;
+  renderCanvas();
+  renderTables();
+  renderSummary();
+};
+
+document.getElementById('btnTheme').onclick = () => {
+  state.dark = !state.dark;
+  document.body.classList.toggle('dark', state.dark);
+  renderCanvas();
+};
+
+document.getElementById('btnFit').onclick = fitNetwork;
+document.getElementById('btnRecalc').onclick = recalculateAll;
+
+document.getElementById('btnLayers').onclick = () => document.getElementById('layersBackdrop').classList.add('open');
+document.getElementById('closeLayers').onclick = () => document.getElementById('layersBackdrop').classList.remove('open');
+document.getElementById('layersBackdrop').onclick = () => document.getElementById('layersBackdrop').classList.remove('open');
+
+document.getElementById('closeInspector').onclick = () => document.getElementById('inspectorBackdrop').classList.remove('open');
+document.getElementById('inspectorBackdrop').onclick = () => document.getElementById('inspectorBackdrop').classList.remove('open');
+
+['lyrNodeId', 'lyrNodePress', 'lyrNodeElev', 'lyrPipeFlow', 'lyrPipeDiam', 'lyrPipeVel', 'lyrArrows'].forEach(id => {
+  document.getElementById(id).onchange = (e) => {
+    const mapKey = {
+      lyrNodeId: 'nodeId', lyrNodePress: 'nodePress', lyrNodeElev: 'nodeElev',
+      lyrPipeFlow: 'pipeFlow', lyrPipeDiam: 'pipeDiam', lyrPipeVel: 'pipeVel', lyrArrows: 'arrows'
+    }[id];
+    state.layers[mapKey] = e.target.checked;
+    renderCanvas();
+  };
+});
+
+document.getElementById('pipeColorMode').onchange = (e) => {
+  state.layers.pipeColorMode = e.target.value;
+  renderCanvas();
+};
+
+window.addEventListener('resize', renderCanvas);
+
+// Boot
+loadBrowserHistory();
+loadInpContent(SAMPLES.urban.name, SAMPLES.urban.inp, true);
+</script>
+</body>
+</html>
