@@ -14,11 +14,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -26,22 +26,16 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Ensure Android Gradle Wrapper
+      - name: Sync Android Gradle with Flutter SDK
         run: |
-          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
-            flutter create /tmp/scaffold --platforms=android --org com.watercad.lector --project-name lector_para_watercad
-            mkdir -p android/gradle/wrapper
-            cp -r /tmp/scaffold/android/gradle/* android/gradle/wrapper/
-            cp /tmp/scaffold/android/gradlew android/
-            cp /tmp/scaffold/android/gradlew.bat android/
-            chmod +x android/gradlew
-          fi
-
-      - name: Update Gradle & Android Plugin Versions
-        run: |
-          sed -i 's/8\.3\.2/8.7.3/g' android/settings.gradle
-          sed -i 's/1\.9\.24/2.1.0/g' android/settings.gradle
-          sed -i 's/gradle-8\.5-all\.zip/gradle-8.9-all.zip/g' android/gradle/wrapper/gradle-wrapper.properties
+          flutter create /tmp/scaffold --platforms=android --org com.watercad.lector --project-name lector_para_watercad
+          cp -r android/app/src/main /tmp/custom_main
+          rm -rf android
+          cp -r /tmp/scaffold/android android
+          rm -f android/local.properties
+          rm -rf android/app/src/main/kotlin android/app/src/main/java
+          cp -rf /tmp/custom_main/. android/app/src/main/
+          chmod +x android/gradlew
 
       - name: Get Flutter dependencies
         run: flutter pub get
