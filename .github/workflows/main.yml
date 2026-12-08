@@ -37,6 +37,12 @@ jobs:
             chmod +x android/gradlew
           fi
 
+      - name: Update Gradle & Android Plugin Versions
+        run: |
+          sed -i 's/8\.3\.2/8.7.3/g' android/settings.gradle
+          sed -i 's/1\.9\.24/2.1.0/g' android/settings.gradle
+          sed -i 's/gradle-8\.5-all\.zip/gradle-8.9-all.zip/g' android/gradle/wrapper/gradle-wrapper.properties
+
       - name: Get Flutter dependencies
         run: flutter pub get
 
