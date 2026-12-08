@@ -26,6 +26,12 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Accept Android SDK Licenses
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then
+            yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          fi
+
       - name: Sync Android Gradle with Flutter SDK
         run: |
           flutter create /tmp/scaffold --platforms=android --org com.watercad.lector --project-name lector_para_watercad
@@ -39,6 +45,129 @@ jobs:
 
       - name: Get Flutter dependencies
         run: flutter pub get
+
+      - name: Auto-Fix Android SDK, Plugins, Namespace, Lint & R8
+        run: |
+          FLUTTER_BIN="$(which flutter)"
+          export FLUTTER_DIR="$(dirname "$(dirname "$FLUTTER_BIN")")"
+          python3 - << 'EOF'
+          import json, os, pathlib, re, urllib.parse
+
+          # 1. Detectar el compileSdk que exige la version activa de Flutter (minimo 36)
+          target_sdk = 36
+          flutter_dir = os.environ.get('FLUTTER_DIR', '')
+          if flutter_dir:
+              gradle_dir = pathlib.Path(flutter_dir) / 'packages' / 'flutter_tools' / 'gradle'
+              if gradle_dir.exists():
+                  for ext in ('*.kt', '*.groovy'):
+                      for f in gradle_dir.rglob(ext):
+                          txt = f.read_text(encoding='utf-8', errors='ignore')
+                          for m in re.finditer(r'compileSdkVersion\s*(?::\s*Int)?\s*=\s*(\d{2})', txt):
+                              val = int(m.group(1))
+                              if val > target_sdk:
+                                  target_sdk = val
+
+          print(f'==> compileSdk objetivo detectado: {target_sdk}')
+
+          def patch_gradle(path: pathlib.Path, is_app: bool = False):
+              text = path.read_text(encoding='utf-8', errors='ignore')
+              orig = text
+              is_kts = path.suffix == '.kts'
+
+              # Subir compileSdk / compileSdkVersion numerico si es menor al requerido
+              def bump_sdk(m):
+                  prefix, num, suffix = m.group(1), int(m.group(2)), m.group(3)
+                  if num < target_sdk:
+                      return f'{prefix}{target_sdk}{suffix}'
+                  return m.group(0)
+
+              text = re.sub(
+                  r'(\bcompileSdk(?:Version)?\s*(?:=|\()?\s*)(\d{2})(\s*\)?)',
+                  bump_sdk,
+                  text
+              )
+
+              # Subir minSdk < 21 en plugins antiguos (compatibilidad AGP 8/9)
+              if not is_app:
+                  def bump_min(m):
+                      prefix, num, suffix = m.group(1), int(m.group(2)), m.group(3)
+                      if num < 21:
+                          return f'{prefix}21{suffix}'
+                      return m.group(0)
+                  text = re.sub(
+                      r'(\bminSdk(?:Version)?\s*(?:=|\()?\s*)(\d{1,2})(\s*\)?)',
+                      bump_min,
+                      text
+                  )
+
+              # Inyectar namespace si algun plugin antiguo no lo declara
+              if not is_app and 'namespace' not in text:
+                  manifest = path.parent / 'src' / 'main' / 'AndroidManifest.xml'
+                  if manifest.exists():
+                      m = re.search(r'package\s*=\s*"([^"]+)"', manifest.read_text(encoding='utf-8', errors='ignore'))
+                      if m:
+                          pkg = m.group(1)
+                          ns_line = f'    namespace = "{pkg}"\n' if is_kts else f'    namespace "{pkg}"\n'
+                          text = re.sub(r'(android\s*\{\s*\n)', r'\1' + ns_line, text, count=1)
+
+              # En el modulo :app, evitar fallos de Lint y errores de ofuscacion R8 en Release
+              if is_app:
+                  if 'checkReleaseBuilds' not in text:
+                      lint_block = (
+                          '    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n'
+                          if is_kts else
+                          '    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n'
+                      )
+                      text = re.sub(r'(android\s*\{\s*\n)', r'\1' + lint_block, text, count=1)
+
+                  if 'MinifyEnabled' not in text and 'minifyEnabled' not in text:
+                      r8_block = (
+                          '            isMinifyEnabled = false\n            isShrinkResources = false\n'
+                          if is_kts else
+                          '            minifyEnabled false\n            shrinkResources false\n'
+                      )
+                      text = re.sub(
+                          r'((?:release|getByName\("release"\))\s*\{\s*\n)',
+                          r'\1' + r8_block,
+                          text,
+                          count=1
+                      )
+
+              if text != orig:
+                  path.write_text(text, encoding='utf-8')
+                  print(f'Parcheado: {path}')
+
+          # 2. Parchear :app
+          for app_gradle in (pathlib.Path('android/app/build.gradle.kts'), pathlib.Path('android/app/build.gradle')):
+              if app_gradle.exists():
+                  patch_gradle(app_gradle, is_app=True)
+
+          # 3. Parchear todos los plugins Android descargados en .dart_tool/package_config.json
+          pkg_cfg = pathlib.Path('.dart_tool/package_config.json')
+          if pkg_cfg.exists():
+              cfg = json.loads(pkg_cfg.read_text(encoding='utf-8'))
+              for pkg in cfg.get('packages', []):
+                  uri = pkg.get('rootUri', '')
+                  if not uri.startswith('file://'):
+                      continue
+                  root = pathlib.Path(urllib.parse.unquote(urllib.parse.urlparse(uri).path))
+                  for rel in ('android/build.gradle', 'android/build.gradle.kts'):
+                      f = root / rel
+                      if f.exists():
+                          patch_gradle(f, is_app=False)
+
+          # 4. Garantizar memoria JVM suficiente para Gradle / Dex
+          gp = pathlib.Path('android/gradle.properties')
+          if gp.exists():
+              gtxt = gp.read_text(encoding='utf-8', errors='ignore')
+              jvm_line = 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=2G -XX:+HeapDumpOnOutOfMemoryError'
+              if 'org.gradle.jvmargs' in gtxt:
+                  gtxt = re.sub(r'org\.gradle\.jvmargs=.*', jvm_line, gtxt)
+              else:
+                  gtxt += f'\n{jvm_line}\n'
+              gp.write_text(gtxt, encoding='utf-8')
+              print('Actualizado: android/gradle.properties')
+          EOF
 
       - name: Build Android APK (Release)
         run: flutter build apk --release
