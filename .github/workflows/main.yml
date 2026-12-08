@@ -1,0 +1,53 @@
+name: Compilar APK - Lector para WaterCAD
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Ensure Android Gradle Wrapper
+        run: |
+          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            flutter create /tmp/scaffold --platforms=android --org com.watercad.lector --project-name lector_para_watercad
+            mkdir -p android/gradle/wrapper
+            cp -r /tmp/scaffold/android/gradle/* android/gradle/wrapper/
+            cp /tmp/scaffold/android/gradlew android/
+            cp /tmp/scaffold/android/gradlew.bat android/
+            chmod +x android/gradlew
+          fi
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Android APK (Release)
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Lector-para-WaterCAD.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lector-para-WaterCAD-APK
+          path: build/app/outputs/flutter-apk/Lector-para-WaterCAD.apk
